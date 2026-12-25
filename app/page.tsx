@@ -33,12 +33,22 @@ export default function Home() {
   const finalAnswers: Answer[] = useMemo(() => QUESTIONS.filter(x => answers[x.q]?.trim()).map(x => ({ q: x.q, section: x.section, question: x.question, answer: answers[x.q].trim().split(" | ").join(", ") })), [answers]);
   const sketchSrc = useMemo(() => {
     const text = finalAnswers.map(a => a.answer.toLowerCase()).join(" ");
-    if (subject === "him") return /curly|glasses|laugh|kurta/.test(text) ? "/sketches/him-curly.jpg" : "/sketches/him-beard.jpg";
+    if (subject === "him") {
+      if (/curly/.test(text) && /glasses/.test(text)) return "/sketches/him-curly.jpg";
+      if (/curly|dimples/.test(text)) return "/sketches/him-curly-dimples.jpg";
+      if (/glasses/.test(text)) return "/sketches/him-glasses.jpg";
+      if (/beard|jaw|wavy/.test(text)) return "/sketches/him-wavy-beard.jpg";
+      if (/straight|shy|gentle|calm/.test(text)) return "/sketches/him-straight.jpg";
+      const pool = ["/sketches/him-straight.jpg", "/sketches/him-glasses.jpg", "/sketches/him-wavy-beard.jpg", "/sketches/him-curly-dimples.jpg", "/sketches/him-curly.jpg", "/sketches/him-beard.jpg"];
+      let h = 0; for (const c of text) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+      return pool[h % pool.length];
+    }
     if (subject === "her") return /glasses|straight|saree/.test(text) ? "/sketches/her-glasses.jpg" : "/sketches/her-wavy.jpg";
     return /beard|jaw|shirt/.test(text) ? "/sketches/him-beard.jpg" : "/sketches/her-wavy.jpg";
   }, [subject, finalAnswers]);
   const sum = useMemo(() => makeSummary(subject, finalAnswers), [subject, finalAnswers]);
   const traits = useMemo(() => highlights(finalAnswers), [finalAnswers]);
+
 
   function chooseSubject(s: Subject) { setSubject(s); setAnswers({}); setStep(0); setFree(""); setPhase("quiz"); }
   function resume() { if (!resumable) return; setSubject(resumable.subject); setAnswers(resumable.answers); setStep(Math.min(resumable.step, 38)); setPhase("quiz"); }
