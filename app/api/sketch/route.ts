@@ -5,28 +5,32 @@ import type { Subject } from "@/lib/questions";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-function buildPrompt(subject: Subject, answers: Answer[]): string {
+function buildPrompt(subject: Subject, answers: Answer[], style: "pencil" | "photo"): string {
   const tr = parseTraits(subject, answers);
   const text = answers.map((a) => a.answer).join(" ").toLowerCase();
   const has = (...ws: string[]) => ws.some((w) => text.includes(w));
 
+  const agePhrase = tr.age || "in their mid-twenties";
   const who =
     subject === "her"
-      ? "a young South Indian woman in her mid-twenties"
+      ? `a young South Indian woman, ${agePhrase}`
       : subject === "him"
-        ? "a young South Indian man in his mid-twenties"
-        : "a young South Indian person in their mid-twenties, androgynous gentle features";
+        ? `a young South Indian man, ${agePhrase}`
+        : `a young South Indian person, ${agePhrase}, androgynous gentle features`;
 
   const hair = tr.braid
-    ? "long dark hair in a loose braid over one shoulder"
-    : `${tr.hair} ${tr.wavy ? "wavy" : "straight"} dark hair`;
+    ? `long ${tr.hairColour} hair in a loose braid over one shoulder`
+    : `${tr.hair} ${tr.wavy ? "wavy" : "straight"} ${tr.hairColour} hair`;
   const features = [
     tr.glasses ? "wearing round glasses" : "",
     tr.dimples ? "subtle dimples" : "",
     tr.bindi ? "a small bindi" : "",
     tr.beard ? "a neatly kept beard" : subject === "him" ? "clean-shaven" : "",
-    tr.jawSharp ? "a sharp jawline" : "soft facial features",
-    has("expressive eyes", "kind eyes") ? "expressive kind eyes" : "warm kind eyes",
+    tr.faceShape ? `a ${tr.faceShape} face` : tr.jawSharp ? "a sharp jawline" : "soft facial features",
+    tr.skinTone ? `${tr.skinTone} skin tone` : "",
+    tr.eyeColour
+      ? `${tr.eyeColour} eyes${has("expressive eyes", "kind eyes") ? ", expressive and kind" : ", warm and kind"}`
+      : has("expressive eyes", "kind eyes") ? "expressive kind eyes" : "warm kind eyes",
   ].filter(Boolean).join(", ");
   const smile =
     tr.smile === "grin"
@@ -52,6 +56,18 @@ function buildPrompt(subject: Subject, answers: Answer[]): string {
           ? "elegant graceful energy"
           : "warm approachable energy";
 
+  if (style === "photo") {
+    return [
+      `amateur smartphone snapshot, full body candid photo taken by a friend, ${who} standing outside a small tea shop in Chennai at night`,
+      hair,
+      features,
+      smile,
+      outfit,
+      vibe,
+      "arms crossed, looking away from camera, neon shop sign glow, parked scooter beside them, harsh phone flash mixed with shop light",
+      "slight motion blur, imperfect framing, visible skin texture, no makeup, no filter, raw unedited phone photo, film grain, single person only, no text watermark",
+    ].join(", ");
+  }
   return [
     `Detailed hand-drawn graphite pencil portrait sketch on warm cream paper, vertical portrait orientation, three-quarter view bust portrait of ${who}`,
     hair,
@@ -77,7 +93,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Invalid subject or answers" }, { status: 400 });
   }
   const answers: Answer[] = (b.answers as unknown[])
-    .slice(0, 39)
+    .slice(0, 44)
     .map((a) => {
       const x = a as Record<string, unknown>;
       return {
@@ -89,11 +105,14 @@ export async function POST(req: Request) {
     })
     .filter((a) => a.answer.trim().length > 0);
 
-  const prompt = buildPrompt(subject, answers);
-  const seed = Math.floor(Math.random() * 1_000_000_000);
+  const style = b.style === "photo" ? "photo" : "pencil";
+  const prompt = buildPrompt(subject, answers, style);
+  const seed = Number.isFinite(Number(b.seed)) && Number(b.seed) > 0
+    ? Math.floor(Number(b.seed)) % 1_000_000_000
+    : Math.floor(Math.random() * 1_000_000_000);
   const url =
     `https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}` +
-    `?model=flux&width=768&height=960&seed=${seed}`;
+    `?model=${style === "photo" ? "z-image" : "flux"}&width=768&height=${style === "photo" ? 1024 : 960}&seed=${seed}`;
 
   const key = process.env.POLLINATIONS_API_KEY || process.env.POLLINATIONS_TOKEN;
   const headers: Record<string, string> = {};

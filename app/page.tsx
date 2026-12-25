@@ -4,7 +4,7 @@ import { QUESTIONS, SECTIONS, type Subject } from "@/lib/questions";
 import { summary as makeSummary, highlights, type Answer } from "@/lib/sketch";
 
 type Phase = "start" | "quiz" | "result";
-const KEY = "ideal-person-v1";
+const KEY = "ideal-person-v2";
 interface Saved { subject: Subject; answers: Record<number, string>; step: number; }
 
 export default function Home() {
@@ -17,7 +17,10 @@ export default function Home() {
   const [saveState, setSaveState] = useState<string>("");
   const [uniqueSrc, setUniqueSrc] = useState<string | null>(null);
   const [drawing, setDrawing] = useState(false);
+  const [photoSrc, setPhotoSrc] = useState<string | null>(null);
+  const [drawingPhoto, setDrawingPhoto] = useState(false);
   const uniqueUrlRef = useRef<string | null>(null);
+  const photoUrlRef = useRef<string | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -53,8 +56,8 @@ export default function Home() {
   const traits = useMemo(() => highlights(finalAnswers), [finalAnswers]);
 
 
-  function chooseSubject(s: Subject) { setSubject(s); setAnswers({}); setStep(0); setFree(""); setUniqueSrc(null); setPhase("quiz"); }
-  function resume() { if (!resumable) return; setSubject(resumable.subject); setAnswers(resumable.answers); setStep(Math.min(resumable.step, 38)); setPhase("quiz"); }
+  function chooseSubject(s: Subject) { setSubject(s); setAnswers({}); setStep(0); setFree(""); setUniqueSrc(null); setPhotoSrc(null); setPhase("quiz"); }
+  function resume() { if (!resumable) return; setSubject(resumable.subject); setAnswers(resumable.answers); setStep(Math.min(resumable.step, 43)); setPhase("quiz"); }
   function toggleChip(chip: string) {
     setAnswers(prev => {
       const cur = prev[q.q] ? prev[q.q].split(" | ").filter(Boolean) : [];
@@ -74,18 +77,32 @@ export default function Home() {
     const fa = QUESTIONS.filter(x => all[x.q]?.trim()).map(x => ({ q: x.q, section: x.section, question: x.question, answer: all[x.q].trim().split(" | ").join(", ") }));
     // Unique portrait: generate from answers; gallery image stays as fallback.
     setUniqueSrc(null); setDrawing(true);
+    setPhotoSrc(null); setDrawingPhoto(true);
+    const seed = Math.floor(Math.random() * 1_000_000_000);
+    const gen = async (style: "pencil" | "photo") => {
+      const res = await fetch("/api/sketch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ subject, style, seed, answers: fa.map(a => ({ q: a.q, answer: a.answer })) }) });
+      if (!res.ok) throw new Error("generation failed");
+      const blob = await res.blob();
+      if (!blob.type.startsWith("image/")) throw new Error("not an image");
+      return URL.createObjectURL(blob);
+    };
     (async () => {
       try {
-        const res = await fetch("/api/sketch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ subject, answers: fa.map(a => ({ q: a.q, answer: a.answer })) }) });
-        if (!res.ok) throw new Error("sketch failed");
-        const blob = await res.blob();
-        if (!blob.type.startsWith("image/")) throw new Error("not an image");
+        const url = await gen("pencil");
         if (uniqueUrlRef.current) URL.revokeObjectURL(uniqueUrlRef.current);
-        const url = URL.createObjectURL(blob);
         uniqueUrlRef.current = url;
         setUniqueSrc(url);
       } catch { /* keep gallery portrait silently */ }
       finally { setDrawing(false); }
+    })();
+    (async () => {
+      try {
+        const url = await gen("photo");
+        if (photoUrlRef.current) URL.revokeObjectURL(photoUrlRef.current);
+        photoUrlRef.current = url;
+        setPhotoSrc(url);
+      } catch { /* photo figure stays hidden */ }
+      finally { setDrawingPhoto(false); }
     })();
     setSaveState("Saving your portrait…");
     try {
@@ -98,6 +115,11 @@ export default function Home() {
     const a = document.createElement("a");
     a.href = uniqueSrc ?? sketchSrc; a.download = "the-person-youd-love-pencil-sketch.jpg"; a.click();
   }
+  function downloadPhoto() {
+    if (!photoSrc) return;
+    const a = document.createElement("a");
+    a.href = photoSrc; a.download = "the-person-youd-love-colour-photo.jpg"; a.click();
+  }
 
   const accent = `hsl(${hue} 68% 42%)`, accentSoft = `hsl(${hue} 80% 92%)`;
   return (
@@ -107,11 +129,11 @@ export default function Home() {
           <section className="animate-rise">
             <p className="font-display italic text-lg" style={{ color: accent }}>a personal preference questionnaire</p>
             <h1 ref={headingRef} tabIndex={-1} className="font-display mt-3 text-5xl leading-[1.05] font-semibold sm:text-6xl">The person<br />you&rsquo;d love</h1>
-            <p className="mt-5 max-w-xl text-lg leading-relaxed text-stone-700">39 thoughtful questions about appearance, personality, values and the little details. Answer them, and a pencil portrait is drawn from your answers — no two are the same.</p>
+            <p className="mt-5 max-w-xl text-lg leading-relaxed text-stone-700">44 thoughtful questions about appearance, personality, values and the little details. Answer them, and a pencil portrait is drawn from your answers — no two are the same.</p>
             <p className="mt-3 text-stone-600">About five quiet minutes. Your answers autosave on this device, so you can pause anytime.</p>
             {resumable && (
               <button onClick={resume} className="mt-7 min-h-[56px] w-full rounded-2xl border-2 bg-white/70 px-5 text-left text-base font-medium" style={{ borderColor: accent }}>
-                Continue where you left off — {Object.keys(resumable.answers).length} of 39 answered
+                Continue where you left off — {Object.keys(resumable.answers).length} of 44 answered
               </button>
             )}
             <h2 className="mt-10 text-base font-semibold">Who shall we sketch?</h2>
@@ -132,7 +154,7 @@ export default function Home() {
         {phase === "quiz" && (
           <section key={q.q} className="animate-rise" aria-live="polite">
             <div className="flex items-center justify-between gap-4">
-              <p className="text-sm font-medium text-stone-600">Question {q.q} of 39 · {answered} answered</p>
+              <p className="text-sm font-medium text-stone-600">Question {q.q} of 44 · {answered} answered</p>
               <button onClick={() => { setResumable({ subject, answers, step }); setPhase("start"); }} className="min-h-[44px] rounded-full bg-white/70 px-4 text-sm font-medium">Pause</button>
             </div>
             <div className="mt-3 h-3 overflow-hidden rounded-full bg-white/80" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label="Questionnaire progress">
@@ -169,7 +191,7 @@ export default function Home() {
                 {step === QUESTIONS.length - 1 ? "Draw my portrait" : answers[q.q] || free.trim() ? "Next question" : "Skip for now"}
               </button>
             </div>
-            <p className="mt-4 text-center text-sm text-stone-500">{39 - q.q === 0 ? "Last one — your portrait is next." : `${39 - q.q} to go. Autosaved as you answer.`}</p>
+            <p className="mt-4 text-center text-sm text-stone-500">{44 - q.q === 0 ? "Last one — your portrait is next." : `${44 - q.q} to go. Autosaved as you answer.`}</p>
           </section>
         )}
 
@@ -177,15 +199,30 @@ export default function Home() {
           <section className="animate-rise">
             <p className="font-display text-lg italic" style={{ color: accent }}>drawn from your answers</p>
             <h2 ref={headingRef} tabIndex={-1} className="font-display mt-2 text-4xl font-semibold sm:text-5xl">The person you&rsquo;d love</h2>
-            <figure className="animate-draw relative mx-auto mt-8 max-w-md overflow-hidden rounded-[28px] bg-[#f7efe0] p-2 shadow-xl ring-1 ring-black/5">
-              <img src={uniqueSrc ?? sketchSrc} alt="Graphite pencil sketch portrait drawn from your answers" className="w-full rounded-[22px]" />
-              {drawing && (
-                <div className="absolute inset-2 flex items-end justify-center rounded-[22px] bg-black/25 pb-14" role="status" aria-live="polite">
-                  <p className="animate-pulse rounded-full bg-white/90 px-5 py-2.5 font-display italic text-[#6b5844] shadow">✎ Drawing your unique portrait…</p>
-                </div>
+            <div className="mt-8 grid items-start gap-5 sm:grid-cols-2">
+              <figure className="animate-draw relative overflow-hidden rounded-[28px] bg-[#f7efe0] p-2 shadow-xl ring-1 ring-black/5">
+                <img src={uniqueSrc ?? sketchSrc} alt="Graphite pencil sketch portrait drawn from your answers" className="w-full rounded-[22px]" />
+                {drawing && (
+                  <div className="absolute inset-2 flex items-end justify-center rounded-[22px] bg-black/25 pb-14" role="status" aria-live="polite">
+                    <p className="animate-pulse rounded-full bg-white/90 px-5 py-2.5 font-display italic text-[#6b5844] shadow">✎ Drawing your unique portrait…</p>
+                  </div>
+                )}
+                <figcaption className="py-3 text-center font-display italic text-[#6b5844]">Pencil sketch — graphite on paper, from your words</figcaption>
+              </figure>
+              {(drawingPhoto || photoSrc) && (
+                <figure className="animate-draw relative overflow-hidden rounded-[28px] bg-white p-2 shadow-xl ring-1 ring-black/5">
+                  {photoSrc
+                    ? <img src={photoSrc} alt="Colour photo portrait of the person from your answers" className="w-full rounded-[22px]" />
+                    : <div className="aspect-[4/5] w-full rounded-[22px] bg-gradient-to-br from-rose-100 via-amber-50 to-rose-50" aria-hidden />}
+                  {drawingPhoto && (
+                    <div className="absolute inset-2 flex items-end justify-center rounded-[22px] bg-black/25 pb-14" role="status" aria-live="polite">
+                      <p className="animate-pulse rounded-full bg-white/90 px-5 py-2.5 font-display italic text-[#6b5844] shadow">📷 Developing {subject === "her" ? "her" : subject === "him" ? "his" : "their"} photo…</p>
+                    </div>
+                  )}
+                  <figcaption className="py-3 text-center font-display italic text-[#6b5844]">How {subject === "her" ? "she" : subject === "him" ? "he" : "they"} look{subject === "mystery" ? "" : "s"} — in colour</figcaption>
+                </figure>
               )}
-              <figcaption className="py-3 text-center font-display italic text-[#6b5844]">graphite on paper, from your words</figcaption>
-            </figure>
+            </div>
             {traits.length > 0 && (
               <ul className="mt-7 flex flex-wrap justify-center gap-2" aria-label="Highlight traits">
                 {traits.map(t => <li key={t} className="rounded-full px-4 py-2 text-sm font-semibold" style={{ background: accentSoft, color: accent }}>{t}</li>)}
@@ -195,8 +232,9 @@ export default function Home() {
             <p className="mt-4 text-center text-sm text-stone-500" role="status">{saveState}</p>
             <div className="mt-8 grid gap-3 sm:grid-cols-3">
               <button onClick={download} className="chip min-h-[56px] rounded-2xl px-4 font-semibold text-white" style={{ background: accent }}>Download sketch</button>
+              {photoSrc && <button onClick={downloadPhoto} className="chip min-h-[56px] rounded-2xl px-4 font-semibold text-white" style={{ background: accent }}>Download photo</button>}
               
-              <button onClick={() => { setAnswers({}); setStep(0); setUniqueSrc(null); setPhase("start"); }} className="chip min-h-[56px] rounded-2xl bg-white/85 px-4 font-semibold">Retake</button>
+              <button onClick={() => { setAnswers({}); setStep(0); setUniqueSrc(null); setPhotoSrc(null); setPhase("start"); }} className="chip min-h-[56px] rounded-2xl bg-white/85 px-4 font-semibold">Retake</button>
             </div>
             <h3 className="font-display mt-14 text-2xl font-semibold">Your answers</h3>
             {SECTIONS.map(s => {

@@ -1,10 +1,22 @@
 import type { Subject } from "./questions";
 export interface Answer { q:number; section:string; question:string; answer:string; }
-export interface Traits { hair:"long"|"shoulder"|"short"; wavy:boolean; braid:boolean; dimples:boolean; glasses:boolean; bindi:boolean; beard:boolean; jawSharp:boolean; outfit:"kurta"|"saree"|"shirt"|"casual"; smile:"soft"|"grin"|"gentle"; }
+export interface Traits { hair:"long"|"shoulder"|"short"; wavy:boolean; braid:boolean; dimples:boolean; glasses:boolean; bindi:boolean; beard:boolean; jawSharp:boolean; outfit:"kurta"|"saree"|"shirt"|"casual"; smile:"soft"|"grin"|"gentle"; hairColour:string; skinTone:string; eyeColour:string; faceShape:string; age:string; }
 export function parseTraits(subject:Subject, answers:Answer[]):Traits{
   const t = answers.map(a=>a.answer).join(" ").toLowerCase();
   const has=(...ws:string[])=>ws.some(w=>t.includes(w));
+  const ans=(q:number)=>(answers.find(a=>a.q===q)?.answer||"").toLowerCase();
+  const pick=(q:number, map:[string,string][], fallback="")=>{
+    const a=ans(q);
+    for(const [k,v] of map) if(a.includes(k)) return v;
+    return fallback;
+  };
   return {
+    hairColour: pick(12,[["jet black","jet black"],["highlights","brown with soft highlights"],["dark brown","dark brown"],["natural black","natural black"]],
+      has("jet black hair")?"jet black":has("brown hair")?"brown":"dark"),
+    skinTone: pick(13,[["fair","fair"],["wheatish","wheatish"],["medium brown","medium brown"],["deep brown","deep brown"],["healthy glow","healthy glowing"]]),
+    eyeColour: pick(14,[["hazel","hazel"],["light brown","light brown"],["dark brown","dark brown"],["black","black"]]),
+    faceShape: pick(15,[["oval","oval"],["round","round with soft cheeks"],["heart","heart-shaped"],["sharp jawline","sharp jawline"],["dimples matter","soft"]]),
+    age: pick(16,[["18-21","aged 18 to 21"],["22-25","aged 22 to 25"],["26-30","aged 26 to 30"],["similar","of a similar young-adult age"]]),
     hair: has("short hair","short,") ? "short" : has("shoulder") ? "shoulder" : subject==="him" && !has("long") ? "short" : "long",
     wavy: has("wavy","curly"), braid: has("braid"), dimples: has("dimple"),
     glasses: has("glasses","spectacles"), bindi: subject!=="him" && has("bindi"),
@@ -76,7 +88,7 @@ export function sketchSvg(subject:Subject, answers:Answer[]):string{
 }
 export function highlights(answers:Answer[]):string[]{
   const pick=(qs:number[])=>answers.filter(a=>qs.includes(a.q)).flatMap(a=>a.answer.split(/[,;]/).map(s=>s.trim()).filter(s=>s.length>2&&s.length<42));
-  const out=[...pick([12]),...pick([3]),...pick([23]),...pick([37])];
+  const out=[...pick([17]),...pick([3]),...pick([28]),...pick([42])];
   return [...new Set(out)].slice(0,6);
 }
 export function summary(subject:Subject, answers:Answer[]):string{
@@ -85,10 +97,10 @@ export function summary(subject:Subject, answers:Answer[]):string{
   const bits:string[]=[];
   if(get(11)) bits.push(`In appearance: ${get(11)}.`);
   else if(get(6)||get(9)) bits.push(`You notice ${[get(5),get(6),get(9)].filter(Boolean).join("; ")}.`);
-  if(get(3)||get(12)) bits.push(`The vibe is ${get(3)||""}${get(12)?`, carried by ${get(12)}`:""}.`);
-  if(get(18)||get(22)) bits.push(`With ${pron==="they"?"them":pron}, support looks like this: ${get(18)||get(22)}.`);
-  if(get(35)) bits.push(`A moment you'd love: ${get(35)}.`);
-  if(get(37)) bits.push(get(37)+".");
-  if(get(39)) bits.push(`And you'd hope ${pron} feel${pron==="they"?"":"s"} ${get(39)} with you.`);
+  if(get(3)||get(17)) bits.push(`The vibe is ${get(3)||""}${get(17)?`, carried by ${get(17)}`:""}.`);
+  if(get(23)||get(27)) bits.push(`With ${pron==="they"?"them":pron}, support looks like this: ${get(23)||get(27)}.`);
+  if(get(40)) bits.push(`A moment you'd love: ${get(40)}.`);
+  if(get(42)) bits.push(get(42)+".");
+  if(get(44)) bits.push(`And you'd hope ${pron} feel${pron==="they"?"":"s"} ${get(44)} with you.`);
   return bits.join(" ") || "A person drawn from your answers — kind, present, and free to be themselves with you.";
 }
