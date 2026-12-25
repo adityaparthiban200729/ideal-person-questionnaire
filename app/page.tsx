@@ -105,7 +105,7 @@ export default function Home() {
           <section key={q.q} className="animate-rise" aria-live="polite">
             <div className="flex items-center justify-between gap-4">
               <p className="text-sm font-medium text-stone-600">Question {q.q} of 39 · {answered} answered</p>
-              <button onClick={() => setPhase("start")} className="min-h-[44px] rounded-full bg-white/70 px-4 text-sm font-medium">Pause</button>
+              <button onClick={() => { setResumable({ subject, answers, step }); setPhase("start"); }} className="min-h-[44px] rounded-full bg-white/70 px-4 text-sm font-medium">Pause</button>
             </div>
             <div className="mt-3 h-3 overflow-hidden rounded-full bg-white/80" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label="Questionnaire progress">
               <div className="h-full rounded-full" style={{ width: `${progress}%`, background: accent, transition: "width .5s cubic-bezier(.22,1,.36,1)" }} />
