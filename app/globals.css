@@ -1,0 +1,13 @@
+@import "tailwindcss";
+:root{--ink:#33241f;--paper:#fdf6ec}
+html{scroll-behavior:smooth}
+body{background:var(--paper);color:var(--ink);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+.font-display{font-family:Georgia,"Times New Roman",serif}
+:focus-visible{outline:3px solid hsl(var(--hue,342) 70% 45%);outline-offset:3px;border-radius:8px}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes drawIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+.animate-rise{animation:rise .45s cubic-bezier(.22,1,.36,1) both}
+.animate-draw{animation:drawIn .9s cubic-bezier(.22,1,.36,1) both}
+.chip{transition:transform .12s ease,background .15s ease,color .15s ease,border-color .15s ease}
+.chip:active{transform:scale(.96)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}html{scroll-behavior:auto}}
