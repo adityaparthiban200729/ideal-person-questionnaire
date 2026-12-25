@@ -15,6 +15,9 @@ export default function Home() {
   const [free, setFree] = useState("");
   const [resumable, setResumable] = useState<Saved | null>(null);
   const [saveState, setSaveState] = useState<string>("");
+  const [uniqueSrc, setUniqueSrc] = useState<string | null>(null);
+  const [drawing, setDrawing] = useState(false);
+  const uniqueUrlRef = useRef<string | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -50,7 +53,7 @@ export default function Home() {
   const traits = useMemo(() => highlights(finalAnswers), [finalAnswers]);
 
 
-  function chooseSubject(s: Subject) { setSubject(s); setAnswers({}); setStep(0); setFree(""); setPhase("quiz"); }
+  function chooseSubject(s: Subject) { setSubject(s); setAnswers({}); setStep(0); setFree(""); setUniqueSrc(null); setPhase("quiz"); }
   function resume() { if (!resumable) return; setSubject(resumable.subject); setAnswers(resumable.answers); setStep(Math.min(resumable.step, 38)); setPhase("quiz"); }
   function toggleChip(chip: string) {
     setAnswers(prev => {
@@ -69,6 +72,21 @@ export default function Home() {
     setPhase("result");
     try { localStorage.removeItem(KEY); } catch {}
     const fa = QUESTIONS.filter(x => all[x.q]?.trim()).map(x => ({ q: x.q, section: x.section, question: x.question, answer: all[x.q].trim().split(" | ").join(", ") }));
+    // Unique portrait: generate from answers; gallery image stays as fallback.
+    setUniqueSrc(null); setDrawing(true);
+    (async () => {
+      try {
+        const res = await fetch("/api/sketch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ subject, answers: fa.map(a => ({ q: a.q, answer: a.answer })) }) });
+        if (!res.ok) throw new Error("sketch failed");
+        const blob = await res.blob();
+        if (!blob.type.startsWith("image/")) throw new Error("not an image");
+        if (uniqueUrlRef.current) URL.revokeObjectURL(uniqueUrlRef.current);
+        const url = URL.createObjectURL(blob);
+        uniqueUrlRef.current = url;
+        setUniqueSrc(url);
+      } catch { /* keep gallery portrait silently */ }
+      finally { setDrawing(false); }
+    })();
     setSaveState("Saving your portrait…");
     try {
       const res = await fetch("/api/results", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ subject, answers: fa, summary: makeSummary(subject, fa) }) });
@@ -78,7 +96,7 @@ export default function Home() {
   }
   function download() {
     const a = document.createElement("a");
-    a.href = sketchSrc; a.download = "the-person-youd-love-pencil-sketch.jpg"; a.click();
+    a.href = uniqueSrc ?? sketchSrc; a.download = "the-person-youd-love-pencil-sketch.jpg"; a.click();
   }
 
   const accent = `hsl(${hue} 68% 42%)`, accentSoft = `hsl(${hue} 80% 92%)`;
@@ -159,7 +177,15 @@ export default function Home() {
           <section className="animate-rise">
             <p className="font-display text-lg italic" style={{ color: accent }}>drawn from your answers</p>
             <h2 ref={headingRef} tabIndex={-1} className="font-display mt-2 text-4xl font-semibold sm:text-5xl">The person you&rsquo;d love</h2>
-            <figure className="animate-draw mx-auto mt-8 max-w-md overflow-hidden rounded-[28px] bg-[#f7efe0] p-2 shadow-xl ring-1 ring-black/5"><img src={sketchSrc} alt="Graphite pencil sketch portrait drawn from your answers" className="w-full rounded-[22px]" /><figcaption className="py-3 text-center font-display italic text-[#6b5844]">graphite on paper, from your words</figcaption></figure>
+            <figure className="animate-draw relative mx-auto mt-8 max-w-md overflow-hidden rounded-[28px] bg-[#f7efe0] p-2 shadow-xl ring-1 ring-black/5">
+              <img src={uniqueSrc ?? sketchSrc} alt="Graphite pencil sketch portrait drawn from your answers" className="w-full rounded-[22px]" />
+              {drawing && (
+                <div className="absolute inset-2 flex items-end justify-center rounded-[22px] bg-black/25 pb-14" role="status" aria-live="polite">
+                  <p className="animate-pulse rounded-full bg-white/90 px-5 py-2.5 font-display italic text-[#6b5844] shadow">✎ Drawing your unique portrait…</p>
+                </div>
+              )}
+              <figcaption className="py-3 text-center font-display italic text-[#6b5844]">graphite on paper, from your words</figcaption>
+            </figure>
             {traits.length > 0 && (
               <ul className="mt-7 flex flex-wrap justify-center gap-2" aria-label="Highlight traits">
                 {traits.map(t => <li key={t} className="rounded-full px-4 py-2 text-sm font-semibold" style={{ background: accentSoft, color: accent }}>{t}</li>)}
@@ -170,7 +196,7 @@ export default function Home() {
             <div className="mt-8 grid gap-3 sm:grid-cols-3">
               <button onClick={download} className="chip min-h-[56px] rounded-2xl px-4 font-semibold text-white" style={{ background: accent }}>Download sketch</button>
               
-              <button onClick={() => { setAnswers({}); setStep(0); setPhase("start"); }} className="chip min-h-[56px] rounded-2xl bg-white/85 px-4 font-semibold">Retake</button>
+              <button onClick={() => { setAnswers({}); setStep(0); setUniqueSrc(null); setPhase("start"); }} className="chip min-h-[56px] rounded-2xl bg-white/85 px-4 font-semibold">Retake</button>
             </div>
             <h3 className="font-display mt-14 text-2xl font-semibold">Your answers</h3>
             {SECTIONS.map(s => {
